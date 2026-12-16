@@ -1,0 +1,32 @@
+# --- Eval outputs and downloaded data: never committed ---
+# Only each folder's README.md is tracked, so the folders exist after a clone.
+eval/results/*
+!eval/results/README.md
+eval/data/*
+!eval/data/README.md
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# --- Demo app (Node) ---
+node_modules/
+demo/dist/
+
+# --- Editors and OS ---
+.DS_Store
+.vscode/
+.idea/
