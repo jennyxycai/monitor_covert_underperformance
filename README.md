@@ -30,6 +30,7 @@ eval/                       testing the monitor
   tests/
 demo/                       end product: React app that shows the monitor's alerts
 docs/                       design docs, a numbered series of Markdown files
+.github/workflows/          closing a pull request deletes its branch
 ```
 
 Every section has its own README.
@@ -77,3 +78,4 @@ Next steps are in [docs/09-roadmap.md](docs/09-roadmap.md).
 - The hidden rubric is never a monitor input. Monitors get a `MonitorView`, which has no eval labels and no system prompt.
 - Compare stages on the calibration split; run the test split one time, on the frozen monitor.
 - Never commit data, results, or secrets. `eval/data/` and `eval/results/` are git-ignored; put API keys in `.env` (see `.env.example`).
+- Closing a pull request deletes its branch, merged or not ([workflow](.github/workflows/delete-branch-on-close.yml)). Protected branches, branches with newer commits and branches another open pull request still uses are kept. "Restore branch" on the pull request page brings a deleted branch back.

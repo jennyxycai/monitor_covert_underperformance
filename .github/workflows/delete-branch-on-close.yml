@@ -1,0 +1,61 @@
+# Closing a pull request deletes its branch, whether the pull request was merged or not.
+# GitHub's own "Automatically delete head branches" setting covers merged pull requests
+# only. A deleted branch can be brought back with "Restore branch" on the pull request page.
+name: Delete branch on pull request close
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write # delete the branch
+  pull-requests: read # check that no other open pull request still uses it
+
+jobs:
+  delete-branch:
+    # Only branches of this repository (never a fork's), and never the default branch.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete the pull request's branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # URL-encode each part of the branch name, keeping the slashes.
+          ref=$(jq -rn --arg b "$BRANCH" '$b | split("/") | map(@uri) | join("/")')
+
+          if ! info=$(gh api "repos/$REPO/branches/$ref" 2>/dev/null); then
+            echo "Branch $BRANCH is already gone."
+            exit 0
+          fi
+          if [ "$(jq -r '.protected' <<<"$info")" = "true" ]; then
+            echo "Branch $BRANCH is protected, so it stays."
+            exit 0
+          fi
+          if [ "$(jq -r '.commit.sha' <<<"$info")" != "$HEAD_SHA" ]; then
+            echo "Branch $BRANCH has commits newer than the pull request, so it stays."
+            exit 0
+          fi
+          as_base=$(gh api "repos/$REPO/pulls?state=open&base=$ref&per_page=1" --jq 'length')
+          as_head=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$ref&per_page=1" --jq 'length')
+          if [ "$as_base" != "0" ] || [ "$as_head" != "0" ]; then
+            echo "Another open pull request still uses $BRANCH, so it stays."
+            exit 0
+          fi
+
+          if gh api -X DELETE "repos/$REPO/git/refs/heads/$ref" 2>delete-error.txt; then
+            echo "Deleted branch $BRANCH."
+          elif grep -q "Reference does not exist" delete-error.txt; then
+            echo "Branch $BRANCH is already gone."
+          else
+            cat delete-error.txt >&2
+            exit 1
+          fi
