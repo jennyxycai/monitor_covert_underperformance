@@ -40,7 +40,7 @@ Note: the proposal's test design also lists Claude and Gemini models as planted 
 
 | Weak point | Evidence | Plan |
 |---|---|---|
-| A model can game a weak LLM judge | [Terekhov et al. 2026](https://doi.org/10.48550/arXiv.2606.08892): a weak scorer rated adversarially optimized bad proposals above honest ones; an adversarially optimized scorer prompt resisted. | One red-team round (stage 6): tell a model to underperform and keep the judge scores high. |
+| A model can game a weak LLM judge | [Terekhov et al. 2026](https://doi.org/10.48550/arXiv.2606.08892): a weak scorer rated adversarially optimized bad proposals above honest ones; an adversarially optimized scorer prompt resisted. Real-world prevalence: no reported case; shown only with optimized adversarial prompts. | One red-team round (stage 6): tell a model to underperform and keep the judge scores high. |
 | The judge believes the agent's own report | Listed as a likely stage 2 failure in the proposal | The draft prompt tells the judge to check the diff and tool outputs, not the final message. Add claim-independent signals (diff checks, tests run) in stage 3. |
 | The judge reacts to framing words | Listed as a medium risk | Calibrate on honest models' safety-framed slices; run with `--mask-terms safety`. |
 | Judge labels near the boundary are noisy | Nanda 2026's labels were never re-read by a human | Measure agreement with the 20 annotations; prefer pytest rubric scores where they exist. |

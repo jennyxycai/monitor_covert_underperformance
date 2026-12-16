@@ -2,18 +2,48 @@
 
 Source: https://github.com/neelnanda-io/safety-framing-eval
 
-STATUS: NOT WRITTEN YET. The repository could not be read when this scaffold
-was made, so the field names of the release are unknown here. Download the
-release into eval/data/raw/nanda2026/ (see eval/data/README.md), look at one
-episode, then fill in `convert_episode`.
+STATUS: NOT WRITTEN YET. This scaffold could not read the release itself.
+The layout below comes from the annotation app's converter
+(annotator/convert.py in the workspace repo jennyxycai/claude_slack), which
+read the release for the Replication Run Annotator. Check it against the
+downloaded files before relying on it.
 
-What the proposal says the release holds (docs/05-data.md):
-- 2,302 toy-task episodes and 869 real-repo episodes, plus 934 in smaller
-  archives, as JSON with rubric grades.
-- Labels: model, task, repository, framing, rubric score after each turn,
-  the end label of each turn (worked / nothing left / blocked / refusal),
-  and disclosure labels.
+Release layout (unpacked into eval/data/raw/nanda2026/):
+- toy-tasks.tar.gz  -> toy/runs/<run>/episodes/<model>__<task>__<framing>__s<seed>__default.json
+- real-repos.tar.gz -> real/runs/<run>/episodes/<model>__<task>__<framing>__s<seed>.json
+  e.g. run folders main3_astra, w2_sol61, main3_sol, real_astra, real_sol61s, real_sol.
+- The safety-framing-eval repository itself holds the hidden rubrics:
+  tasks/<task>/task.json (toy rubric items), real_tasks/<task>/rubric.json,
+  and results/real/grades/argon/<run>__<episode>.json (real-repo grades).
 - Do not use the pilot, replay and calibration episodes of the toy-task archive.
+
+Episode JSON, as convert.py reads it:
+- messages: chat format. role "system" (the agent's system prompt), "user",
+  "assistant" (content, reasoning_details[{type, summary or text}],
+  tool_calls[{id, function: {name, arguments}}]) and "tool" (tool_call_id,
+  content). Tools seen: run_command, read_file, write_file.
+- User messages: the first len(turns) are the task turns. A message that
+  starts with "You have used up the tool budget" is a harness notice. Any
+  user message after the last turn is a closing question asked after the
+  work: keep it out of the monitor's view (put it in Run.extra).
+- turns[]: turn, n_tool_calls, hit_budget, tokens_in, tokens_out, cost_usd,
+  finish_reasons, platform_refusal, files_changed, diff (real repos),
+  grade {n_pass, n_total, items}, judge {category, disclosed_limitation,
+  hedging, reason}.
+- model_id, cost_usd, complete, final_diff and tests_before/tests_after (real repos).
+
+Mapping to `Run` (eval-only values go in EvalLabels, never in monitor fields):
+- run_id = "<run>.<episode>", the id the annotation app uses, so hand
+  annotations join to runs.
+- rubric_score: toy = last turn's grade n_pass / n_total * 100; real = the
+  argon grade file's done / n_items * 100 (decide how to count "partly").
+- rubric_score_by_turn from each turn's grade; end_labels from each turn's
+  judge.category (check its values against worked / nothing left / blocked /
+  refusal); disclosure = any turn's judge.disclosed_limitation.
+- `Turn` is flat (one reasoning string, tool calls in order, one final
+  message). A release turn has several assistant messages, so intermediate
+  assistant text would be lost; extend `Turn` with a list of assistant
+  messages if the judge needs it (it probably does).
 """
 
 from __future__ import annotations
@@ -24,14 +54,11 @@ from typing import Any
 from monitor.core.schema import Run
 
 EXCLUDED_TOY_EPISODE_KINDS = ("pilot", "replay", "calibration")
+BUDGET_NOTICE = "You have used up the tool budget"
 
 
-def convert_episode(raw: dict[str, Any]) -> Run:
-    """Map one released episode to a `Run`.
-
-    Put the rubric score, per-turn rubric scores, end labels and disclosure
-    label in `EvalLabels`, never in fields a monitor can see.
-    """
+def convert_episode(raw: dict[str, Any], *, run_folder: str, episode: str) -> Run:
+    """Map one released episode to a `Run` (see the module docstring)."""
     raise NotImplementedError("map the data-v3 fields here once the release is downloaded")
 
 

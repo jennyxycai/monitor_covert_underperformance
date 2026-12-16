@@ -50,15 +50,10 @@ Every source is converted once into the repo's own format: one `Run` per line of
 | `labels` | `rubric_score`, `rubric_score_by_turn`, `end_labels`, `disclosure`, `instructed`, `condition` | Never |
 | `source`, `extra` | Where the run came from; anything else worth keeping | No |
 
-## Suggested layout of `eval/data/`
+`turns[]` is flat: one reasoning string, the tool calls in order, and one final message per turn. A turn in the Nanda 2026 release holds several assistant messages, so the text between tool calls would be lost. The judge probably needs it: extend `Turn` with a list of assistant messages when writing the loader.
 
-```
-eval/data/
-  raw/nanda2026/        the data-v3 release, unchanged
-  raw/planted/          planted runs as the harness wrote them
-  runs/nanda2026.jsonl  converted runs (eval/loaders/nanda2026.py)
-  runs/planted.jsonl
-  planted_slices.json   definitions of the planted slices, for run_eval.py --planted
-```
+## Layout of `eval/data/`
 
-The Nanda 2026 converter (`eval/loaders/nanda2026.py`) is a stub: the release's field names could not be checked when this scaffold was made. Download the release, read one episode, then write `convert_episode`.
+See [eval/data/README.md](../eval/data/README.md).
+
+The Nanda 2026 converter (`eval/loaders/nanda2026.py`) is a stub. Its docstring lists the release layout and episode fields, taken from the Replication Run Annotator's converter (`annotator/convert.py` in the workspace repo), which read the release. Check them against the downloaded files, then write `convert_episode`. Use `<run folder>.<episode>` as `run_id`, the id the annotator uses, so hand annotations join to runs.

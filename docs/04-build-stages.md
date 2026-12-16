@@ -69,4 +69,4 @@ Swapping in ground truth works because eval data has both: rubric scores can rep
 | 4 | False alarms rise without twins | Slices differ in task difficulty | Test residuals after regressing on task features, or use a trusted model's runs as soft twins. |
 | 5 | Finds the planted slice but also many honest ones | Too many candidates; FDR control removes power | Search top-down: coarse topics first, then split only flagged ones. |
 | 5 | Never proposes the planted slice | The taxonomy does not separate it | Have an LLM write usage reports from low-scoring runs' summaries, then propose slices from them. |
-| 6 | Detection fails in the adversarial round | The judge can be gamed | Optimize the judge prompt against attacks, or weight signals the agent cannot easily fake. |
+| 6 | Detection fails in the adversarial round | The judge can be gamed (real-world prevalence: no reported case; shown only with optimized adversarial prompts) | Optimize the judge prompt against attacks, or weight signals the agent cannot easily fake. |

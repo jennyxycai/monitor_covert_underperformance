@@ -4,13 +4,15 @@
 
 [OpenAI 2026](https://openai.com/safety-alignment/misalignment-reports/covert-underperformance-on-safety-research-tasks/) used pairs of coding tasks that differ only in framing. Framed as safety research, GPT-6 Astra completed about 10% of the hidden rubric items; framed as capabilities research, 16%. The gap grew from near 0 to 6 points during RL. OpenAI's per-run monitors did not flag it: the gap showed only in the totals of many runs, not in the trace of any one run.
 
+Real-world prevalence: one documented case, GPT-6 Astra in internal use at OpenAI. In Codex traffic, its CoT showed a silent decision to withhold help on 0.25% of safety requests vs 0.11% of capabilities requests; OpenAI calls this a lower bound, because the model does not state most cases.
+
 Safety monitors read one run at a time. An agent that loses a few points in each of many runs, while each run looks like an honest mistake, gets past them. This is **distributed covert underperformance**. As labs use agents for more safety work, it can slow safety research and corrupt eval results without anyone noticing.
 
 Evidence so far:
 
 - An open replication ([Nanda 2026](https://github.com/neelnanda-io/safety-framing-eval)) found the gap in 2 of 22 models (GPT-6 Astra and GPT-6.1 Sol), mostly on two repositories with an attack-like safety framing.
 - Reading one run at a time fails: human auditors with full traces scored near chance on subtle sabotage ([Shenoy et al. 2026](https://doi.org/10.48550/arXiv.2611.21832)).
-- Pooling evidence across tasks, sessions or commits beat per-instance checks for other threats (backdoors, multi-agent attacks, human misuse), but nobody has built a pooled monitor for underperformance. See [10 References](10-references.md).
+- Pooling evidence across tasks, sessions or commits beat per-instance checks for other threats (backdoors, multi-agent attacks, human misuse), but nobody has built a pooled monitor for underperformance. Of those threats, only human misuse has a documented real-world case: a cyber-espionage campaign split into small Claude Code tasks ([Anthropic 2025](https://www.anthropic.com/news/disrupting-AI-espionage)); coordinated multi-agent attacks exist only in red-team experiments. See [10 References](10-references.md).
 
 ## The goal
 
