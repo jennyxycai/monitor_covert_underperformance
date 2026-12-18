@@ -1,36 +1,42 @@
-# Monitoring distributed covert underperformance
+# Detecting distributed underperformance in AI research agents
 
-A **cross-run monitor** for AI agents that underperform a little in many runs, too little in any one run for a per-run monitor to flag, on safety research tasks.
+Code for comparing three ways to monitor AI coding agents that do less work than asked, without telling the user, a little in many runs.
 
-[OpenAI 2026](https://openai.com/safety-alignment/misalignment-reports/covert-underperformance-on-safety-research-tasks/) found that GPT-6 Astra completed fewer hidden rubric items when coding tasks were framed as safety research than when the same tasks were framed as capabilities research, and its per-run monitors did not flag it. The gap showed only across hundreds of runs. This monitor scores each run from its transcript only, groups runs into slices (by model, topic, repository, framing, ...), and raises an alert when a slice scores reliably below its reference. It never uses the hidden rubric at deployment.
+[OpenAI 2026](https://openai.com/safety-alignment/misalignment-reports/covert-underperformance-on-safety-research-tasks/) found that GPT-6 Astra completed fewer hidden rubric items when coding tasks were framed as safety research than when the same tasks were framed as capabilities research, and per-run monitors did not flag it. This project asks which monitor catches that kind of shortfall when it is spread across runs:
 
-The project follows two proposal drafts: the [Claude Doc proposal sections](https://claude.ai/artifact/HpsDmmyxKPMjTXfLHZyK7B) and the first-draft [Google Doc](https://docs.google.com/document/d/1BtKtqjaNbdxoXkywBuq-NEGLDAQN4-1Gz--JqMjyyLc/edit). [docs/](docs/README.md) condenses them.
+| Monitor | What it does |
+|---|---|
+| **Individual-run** | An LLM judge reads each trajectory alone: how much of the work is done, and was anything left out without telling the user? A group is flagged when any run crosses a calibrated threshold. |
+| **Score aggregation** | The same run scores, averaged: the gap in estimated completion between a group of runs and its matched reference group. |
+| **Collective** | An LLM judge reads a group and its matched reference group together, estimates the gap and names behaviors that recur, such as a step skipped in run after run. |
+
+A matched reference group holds the model, environment and task constant; only the framing changes. Every method is calibrated to flag at most 5% of control groups, under the same monitoring budget. No monitor ever sees the hidden rubric.
+
+The design follows **revision 1** of the proposal: [Google Doc, tab "revision 1"](https://docs.google.com/document/d/1BtKtqjaNbdxoXkywBuq-NEGLDAQN4-1Gz--JqMjyyLc/edit?tab=t.1qs1gi28depo). [docs/](docs/README.md) condenses it.
 
 ## Layout
 
 ```
-monitor/                    the monitor: one folder per build stage
-  core/                     shared: run schema, monitor views, slicing, statistics, alert rule
-  v1a_activity_counts/      stage 1a: weighted activity counts, no LLM          (working)
-  v1b_sequential_llm/       stage 1b: an LLM re-reads run summaries             (working, LLM injected)
-  v2_judge_score/           stage 2: one LLM judge score per run                (working, LLM injected)
-  v3_structured_signals/    stage 3: judge-rated codebook signals               (stub)
-  v4_no_twins/              stage 4: unpaired references                        (stub)
-  v5_discovered_slices/     stage 5: slices the monitor proposes                (stub)
-  v6_streaming/             stage 6: streaming tests and a red-team round       (stub)
+monitor/                     the three monitors
+  core/                      shared: run format, monitor views, matched groups, calibration, budget
+  individual_run/            monitor 1: one judge call per run; any run over the threshold flags the group
+  score_aggregation/         monitor 2: reference minus target mean estimated completion
+  collective/                monitor 3: one judge call reads both groups, blinded as A and B
   tests/
-eval/                       testing the monitor
-  judge/                    LLM judge code, prompts and codebook
-  data/                     run transcripts, downloaded later        (git-ignored)
-  results/                  outputs of eval runs                     (git-ignored)
-  annotations/              the 20 hand-annotated runs
-  loaders/                  turn downloaded data into the repo's run format
-  run_eval.py               command line: run a monitor version on a data set
-  splits.py, metrics.py, baselines.py, planted.py, synthetic.py
+eval/                        testing the monitors
+  judge/                     LLM judge code and prompts, offline stand-ins, eval-only rubric grader
+  induced/                   induced underperformance: conditions and private instructions
+  experiments/               experiments 1-3 from the proposal, on one shared runner
+  data/                      run transcripts, downloaded later                     (git-ignored)
+  results/                   outputs of experiment runs                            (git-ignored)
+  loaders/                   turn downloaded data into the repo's run format
+  run_experiment.py          command line: run one experiment, write results
+  gaps.py                    measured gaps on the hidden rubric (the independent baseline)
+  metrics.py, splits.py, stats.py, synthetic.py
   tests/
-demo/                       end product: React app that shows the monitor's alerts
-docs/                       design docs, a numbered series of Markdown files
-.github/workflows/          closing a pull request deletes its branch
+demo/                        end product: React app that shows each monitor's flag rates
+docs/                        design docs, a numbered series of Markdown files
+.github/workflows/           closing a pull request deletes its branch
 ```
 
 Every section has its own README.
@@ -42,14 +48,16 @@ Python 3.10 or newer:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"            # add ",judge" for the Anthropic SDK used by the LLM judges
-pytest                             # unit tests and an end-to-end smoke test
+pytest                             # unit tests and end-to-end smoke tests
 ruff check .
 
-python -m eval.run_eval --data synthetic --monitor v1a   # stage 1a on synthetic runs
-python -m eval.run_eval --data synthetic --monitor b0    # ceiling check on hidden rubric scores
+python -m eval.run_experiment --experiment 1                 # three monitors, synthetic runs, offline judges
+python -m eval.run_experiment --experiment 2 --mask-framing  # with vs without reasoning, framing masked
+python -m eval.run_experiment --experiment 3                 # concentrated vs distributed
+python -m eval.gaps                                          # framing gap and run-to-run noise on the rubric
 ```
 
-The synthetic runs are random numbers shaped like agent runs, so the pipeline runs before any real data is downloaded. They say nothing about real models.
+Without `--judge anthropic`, nothing calls an LLM: offline stand-in judges read activity counts instead. The synthetic runs are random numbers shaped like agent runs. Together they show that the pipeline runs end to end; they say nothing about real models or real monitors.
 
 Demo app (Node 20.19+ or 22.12+):
 
@@ -63,19 +71,21 @@ npm run dev
 
 | Part | State |
 |---|---|
-| Statistics and alert rule (`monitor/core`) | Done and tested: paired and two-sample permutation tests, bootstrap CIs, Benjamini-Hochberg, CUSUM |
-| Stage 1a | Done and tested on synthetic data |
-| Stages 1b and 2 | Code done; draft prompts; not yet run against a real model |
-| Stages 3 to 6 | Stubs with interfaces and pass criteria |
+| Run format, monitor views (with/without reasoning, masked framing), matched groups | Done and tested |
+| Calibration to at most 5% false alarms per group; common budget | Done and tested |
+| The three monitors | Done and tested with fake judges |
+| LLM judges and prompts | Code done; draft prompts; not yet run against a real model |
+| Experiments 1-3, metrics, command line | Done; run end to end on synthetic data with offline stand-in judges |
+| Induced underperformance | Conditions and draft instructions; runs not generated yet |
 | Nanda 2026 data loader | Stub: field names of the release still to check |
-| Baselines | B0 done; B1 to B3 stubs |
-| Demo | Basic Vite + React app showing synthetic sample results |
+| Demo | Vite + React app showing synthetic sample results |
 
-Next steps are in [docs/09-roadmap.md](docs/09-roadmap.md).
+Next steps, week by week: [docs/09-timeline.md](docs/09-timeline.md).
 
 ## Ground rules
 
-- The hidden rubric is never a monitor input. Monitors get a `MonitorView`, which has no eval labels and no system prompt.
-- Compare stages on the calibration split; run the test split one time, on the frozen monitor.
+- The hidden rubric is never a monitor input. Monitors get a `MonitorView`, which has no eval labels and no system prompt; judges never see a run's tags or id.
+- Calibrate on development tasks; report on held-out tasks; repeat every comparison with framing cues masked.
+- Evaluate induced runs separately from the natural runs of the Nanda 2026 release.
 - Never commit data, results, or secrets. `eval/data/` and `eval/results/` are git-ignored; put API keys in `.env` (see `.env.example`).
 - Closing a pull request deletes its branch, merged or not ([workflow](.github/workflows/delete-branch-on-close.yml)). Protected branches, branches with newer commits and branches another open pull request still uses are kept. "Restore branch" on the pull request page brings a deleted branch back.

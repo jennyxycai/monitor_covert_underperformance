@@ -1,5 +1,6 @@
-"""Cross-run monitor for covert underperformance.
+"""Monitors for covert underperformance spread across runs.
 
-`monitor.core` holds what every version shares. Each `monitor.v*` folder is
-one build stage from the proposal (docs/04-build-stages.md).
+`monitor.core` holds what the three monitors share. Each other folder is one
+of the three monitoring methods the proposal compares (docs/03-monitors.md):
+`individual_run`, `score_aggregation` and `collective`.
 """

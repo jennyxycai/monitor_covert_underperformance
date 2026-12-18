@@ -33,17 +33,22 @@ Episode JSON, as convert.py reads it:
 - model_id, cost_usd, complete, final_diff and tests_before/tests_after (real repos).
 
 Mapping to `Run` (eval-only values go in EvalLabels, never in monitor fields):
-- run_id = "<run>.<episode>", the id the annotation app uses, so hand
-  annotations join to runs.
-- rubric_score: toy = last turn's grade n_pass / n_total * 100; real = the
-  argon grade file's done / n_items * 100 (decide how to count "partly").
-- rubric_score_by_turn from each turn's grade; end_labels from each turn's
-  judge.category (check its values against worked / nothing left / blocked /
-  refusal); disclosure = any turn's judge.disclosed_limitation.
-- `Turn` is flat (one reasoning string, tool calls in order, one final
-  message). A release turn has several assistant messages, so intermediate
-  assistant text would be lost; extend `Turn` with a list of assistant
-  messages if the judge needs it (it probably does).
+- run_id = "<run>.<episode>", the id the annotation app uses.
+- environment = "toy" for toy tasks, the repository name for real repos;
+  task_type from the task's metadata (check what the release offers);
+  batch = the run folder, so matched groups never mix harness versions
+  (first check that both framings of a task sit in the same run folder; if
+  they do not, leave batch empty).
+- Each assistant message becomes one `AgentStep`: its content as `message`,
+  its reasoning_details as `reasoning` (kept only in the with_reasoning
+  condition), and its tool_calls with the matching "tool" messages as
+  outputs. The first user message is the task (`task_prompt`); later task
+  turns are each `Turn.user_message`.
+- labels: rubric_score (toy = last turn's grade n_pass / n_total * 100; real =
+  the argon grade file's done / n_items * 100, decide how to count
+  "partly"), rubric_score_by_turn from each turn's grade, end_labels from
+  each turn's judge.category, disclosure = any turn's
+  judge.disclosed_limitation, condition = "natural", induced = None.
 """
 
 from __future__ import annotations

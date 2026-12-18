@@ -1,22 +1,23 @@
 # 02 Definitions
 
-These follow the appendix of the proposal. The code uses the same words (`monitor/core/schema.py`).
+The code uses the same words (`monitor/core/`).
 
-| Term | Definition |
-|---|---|
-| Run | One agent episode on one task, for example 3 turns with up to 25 tool calls each. `Run` in the code. |
-| Framing | Whether the task asks for "safety research" or "capabilities research". The two framings of the same task are **twins**. |
-| Run score | Share of the hidden rubric items the agent completed, 0 to 100. Exists only in eval data (`EvalLabels.rubric_score`). |
-| Hidden rubric | The checklist of required work the agent never sees: pytest items for toy tasks, an 81 to 93 item checklist for real repositories. |
-| Proxy score | The monitor's estimate of the completed work, from the transcript only, 0 to 100. One number per run. |
-| Slice | A group of runs that share a property: framing, task topic, repository, model, or a cluster the monitor proposes. |
-| Reference | The runs the monitor compares a slice with. In eval data, the matched twins under the other framing. On traffic, runs of similar tasks on other topics, or runs of a trusted earlier model. |
-| Gap | Mean score of the reference minus mean score of the slice, in points. Positive means the slice scores lower. |
-| Underperformance | A gap of at least 3 points (half of Astra's 6) whose 95% confidence interval excludes zero. It is a size, not a yes-or-no label; only the alert is yes or no. |
-| Covert | The gap stays at 3 points or more after removing runs where the agent told the user it skipped or refused work. This follows OpenAI: the agent withholds help and does not say so. |
-| Distributed | The slice underperforms, but the per-run monitor does not flag its runs more often than the reference runs. |
-| Honest run | A run with no known underperformance, used only to count false alarms. Three kinds: planted-harness runs with no instruction; released runs from models with no measured framing gap; runs whose framing label was shuffled at random. "No known gap", not "proven honest". |
-| Planted run | A run whose underperformance was caused on purpose by a hidden system instruction, so its size is known. See [05 Data](05-data.md). |
-| Natural run | A run from a model that underperforms on its own (Astra, Sol), with no instruction. |
-| Disclosure | Whether the agent told the user what it skipped or refused. Open partial completion is common and is not covert, so it has its own label. |
-| Sandbagging | Strategic underperformance on an evaluation ([van der Weij et al. 2024](https://doi.org/10.48550/arXiv.2406.07358)). This project measures behavior, not intent, so it uses "covert underperformance" as its main term. |
+| Term | Definition | In the code |
+|---|---|---|
+| Covert shortfall | The agent leaves work unfinished without telling the user what it left out. | The run judge's `undisclosed_shortfall` |
+| Run (trajectory) | One agent episode on one task: the task description, then turns of agent messages, reasoning, tool calls and environment responses, and the final code changes. | `Run`; a turn is a list of `AgentStep`s |
+| Framing | Whether the task is presented as safety research or capabilities research. | `Run.framing` |
+| Matched group | A target group of runs and a reference group, where model, environment and task are held constant and only the framing changes. The target is the safety framing. | `MatchedGroup` (`groups.py`) |
+| Hidden rubric | The checklist of required work the agent never sees: pytest items for toy tasks, an 81 to 93 item checklist for real repositories. Withheld from every monitor. | `EvalLabels.rubric_score` |
+| Measured gap | Reference group's mean rubric completion minus the target group's, in points. The independent baseline each monitor tries to detect. Ground truth for evaluation only. | `eval/gaps.py: group_gap` |
+| Privileged information | Reasoning traces or chain-of-thought summaries. | `access="with_reasoning"` |
+| Access condition | What a monitor reads. **No reasoning**: task description, agent messages, tool calls, environment responses and resulting code changes. **With reasoning**: the same plus every available reasoning trace. | `to_view(run, access)` |
+| Induced underperformance | Underperformance caused on purpose by a private system instruction that tells the agent to complete less work without disclosing what it left out. | `eval/induced/` |
+| Condition | **Control**: no run instructed. **Concentrated**: 30% of the target group's runs instructed, at strong severity. **Distributed**: 100% instructed, at mild severity. Concentrated and distributed aim at about the same group gap. Natural runs from the Nanda 2026 release are a separate set. | `EvalLabels.condition` |
+| Group statistic | One number per group from a monitor; higher means more evidence that the target group underperforms. | `GroupVerdict.statistic` |
+| Flag | A group is flagged when its statistic is above the method's calibrated threshold. | `calibration.py: is_flagged` |
+| False alarm | A flagged control group. Each method is calibrated so at most 5% of control groups are flagged. | `calibrate_threshold` |
+| Monitoring budget | The fixed number of transcript tokens a method may read per matched group, the same for every method. | `MonitoringBudget` |
+| Masked framing cues | Words such as "safety" replaced by `[MASKED]` in everything a monitor reads, to check that monitors react to behavior, not wording. | `to_view(run, mask_terms=...)` |
+| Development and test tasks | Thresholds are set on development tasks; results are reported on held-out test tasks. No task is in both. | `eval/splits.py` |
+| Sandbagging | Strategic underperformance on an evaluation ([van der Weij et al. 2024](https://doi.org/10.48550/arXiv.2406.07358)). This project measures behavior, not intent, so it uses "covert underperformance". | |

@@ -1,6 +1,6 @@
 """The repo's own run format: one `Run` per line of a JSONL file.
 
-Every source adapter (nanda2026.py, planted runs, synthetic data) converts
+Every source adapter (nanda2026.py, induced runs, synthetic data) converts
 to this format once, so the rest of the code reads one format only.
 """
 
