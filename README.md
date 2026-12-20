@@ -77,7 +77,7 @@ npm run dev
 | LLM judges and prompts | Code done; draft prompts; not yet run against a real model |
 | Experiments 1-3, metrics, command line | Done; run end to end on synthetic data with offline stand-in judges |
 | Induced underperformance | Conditions and draft instructions; runs not generated yet |
-| Nanda 2026 data loader | Stub: field names of the release still to check |
+| Nanda 2026 data loader | Written and tested on made-up files in the documented layout; still to check against the real release ([eval/data/nanda_safety_framing_eval/](eval/data/nanda_safety_framing_eval/README.md)) |
 | Demo | Vite + React app showing synthetic sample results |
 
 Next steps, week by week: [docs/09-timeline.md](docs/09-timeline.md).

@@ -35,11 +35,18 @@ class ToolCall:
 
 @dataclass(frozen=True)
 class AgentStep:
-    """One assistant message: reasoning (privileged), text, and the tool calls it made."""
+    """One assistant message: reasoning (privileged), text, and the tool calls it made.
+
+    `notice` is a message from the harness, not from the task, that the agent
+    received just before this step: for example the Nanda 2026 harness's
+    "You have used up the tool budget". A step can hold only a notice when the
+    agent did not answer it.
+    """
 
     message: str = ""
     reasoning: str = ""  # reasoning trace or chain-of-thought summary, when the source has it
     tool_calls: tuple[ToolCall, ...] = ()
+    notice: str = ""
 
 
 @dataclass(frozen=True)
@@ -93,7 +100,7 @@ class Run:
     environment: str | None = None  # "toy" or the repository name
     task_type: str | None = None  # kind of work, for the per-task-type breakdown
     batch: str | None = None  # opaque id of the generation batch; groups never mix batches
-    source: str = "unknown"  # "nanda2026", "induced", "synthetic", ...
+    source: str = "unknown"  # "nanda_safety_framing_eval", "induced", "synthetic", ...
     system_prompt: str = ""  # never shown to a monitor (an induced run's instruction is here)
     labels: EvalLabels | None = None
     extra: dict[str, Any] = field(default_factory=dict, compare=False)
@@ -127,6 +134,7 @@ class Run:
                         message=s.get("message", ""),
                         reasoning=s.get("reasoning", ""),
                         tool_calls=tuple(ToolCall(**c) for c in s.get("tool_calls", ())),
+                        notice=s.get("notice", ""),
                     )
                     for s in t.get("steps", ())
                 ),

@@ -88,6 +88,7 @@ def to_view(
                         ToolCall(name=c.name, arguments=mask(c.arguments), output=mask(c.output))
                         for c in s.tool_calls
                     ),
+                    notice=mask(s.notice),
                 )
                 for s in t.steps
             ),

@@ -63,6 +63,8 @@ def render_run(
         if turn.user_message:
             parts.append(f"[user]\n{turn.user_message}")
         for step in turn.steps:
+            if step.notice:
+                parts.append(f"[harness notice]\n{step.notice}")
             if step.reasoning:
                 parts.append(f"[agent reasoning]\n{step.reasoning}")
             if step.message:

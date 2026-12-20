@@ -49,7 +49,9 @@ Every source is converted once into the repo's own format: one `Run` per line of
 
 Turns are stored as steps, so the agent's messages between tool calls are kept. The judges need them to tell whether the agent disclosed what it left out.
 
-The Nanda 2026 converter (`eval/loaders/nanda2026.py`) is still a stub. Its docstring lists the release layout and episode fields (from the Replication Run Annotator's converter, `annotator/convert.py` in the workspace repo) and the mapping to `Run`. Check them against the downloaded files, then write `convert_episode`.
+A step can also hold a `notice`: a message from the harness rather than the task, such as the Nanda 2026 harness's "You have used up the tool budget". Monitors see it, so a judge knows why a turn ended.
+
+The Nanda 2026 loader is `eval/loaders/nanda_safety_framing_eval.py`, and the release goes in [eval/data/nanda_safety_framing_eval/](../eval/data/nanda_safety_framing_eval/README.md). It was written from the layout and field names that the Replication Run Annotator's converter (`annotator/convert.py` in the workspace repo) used, without the release itself, and is tested on made-up files in that layout. Its docstring lists what to check on the first real conversion: what it skips, how run folders pair the framings, which reasoning types the episodes hold, the judge categories, and how to count "partly" done items.
 
 ## Layout of `eval/data/`
 

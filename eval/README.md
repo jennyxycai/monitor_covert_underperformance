@@ -9,7 +9,7 @@ Everything used to test the monitors: data, the judges, induced underperformance
 | [experiments/](experiments/README.md) | Experiments 1-3 from the proposal, on one shared runner |
 | [data/](data/README.md) | Run transcripts and other downloaded data. **Git-ignored** (only its README is tracked). |
 | [results/](results/README.md) | Outputs of experiment runs. **Git-ignored** (only its README is tracked). |
-| `loaders/` | `jsonl.py` reads and writes the repo's run format; `nanda2026.py` converts the Nanda 2026 release (stub) |
+| `loaders/` | `jsonl.py` reads and writes the repo's run format; `nanda_safety_framing_eval.py` converts the Nanda 2026 release (`python -m eval.loaders.nanda_safety_framing_eval`) |
 | `run_experiment.py` | Command line: run one experiment on a data set, write results |
 | `gaps.py` | Measured gaps on the hidden rubric: per group, per condition, and the week 1 framing comparison and run-to-run noise |
 | `metrics.py` | Flag rates with Wilson intervals, detection against measured loss, groups missed by all methods, judge validity |

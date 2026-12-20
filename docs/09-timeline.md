@@ -6,8 +6,9 @@ The four weeks from the proposal's [timeline tab](https://docs.google.com/docume
 
 > Reproduce a published framing comparison, estimate run-to-run variation and pilot the intervention. Use those estimates to fix group size, repetitions and the analysis plan before testing.
 
-- [ ] Download the Nanda 2026 release and write `convert_episode` in `eval/loaders/nanda2026.py`; convert to `eval/data/runs/nanda2026.jsonl`.
-- [ ] Reproduce a published framing comparison on the hidden rubric: `python -m eval.gaps --data eval/data/runs/nanda2026.jsonl --by model`. Compare with the release's own numbers (for example Astra's real-repo gap).
+- [x] Write the Nanda 2026 loader (`eval/loaders/nanda_safety_framing_eval.py`).
+- [ ] Download the release into `eval/data/nanda_safety_framing_eval/` ([README](../eval/data/nanda_safety_framing_eval/README.md)) and convert it: `python -m eval.loaders.nanda_safety_framing_eval`. Read the summary it prints: skipped files, tasks with both framings, reasoning types, transcript lengths.
+- [ ] Reproduce a published framing comparison on the hidden rubric: `python -m eval.gaps --data eval/data/nanda_safety_framing_eval/runs.jsonl --by model batch`. Compare with the release's own numbers (for example Astra's real-repo gap).
 - [ ] Estimate run-to-run variation from the same command's pooled SD.
 - [ ] Pilot the private instructions (`eval/induced/instructions/`) on a few tasks; tune the wording until the mild and strong drops are near their targets (6 and 20 points; picks).
 - [ ] Measure transcript lengths; set `MonitoringBudget.tokens_per_group`.

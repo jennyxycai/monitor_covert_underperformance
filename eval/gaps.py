@@ -16,7 +16,7 @@ sees them.
 
 Command line (prints the week 1 numbers):
 
-    python -m eval.gaps --data eval/data/runs/nanda2026.jsonl
+    python -m eval.gaps --data eval/data/nanda_safety_framing_eval/runs.jsonl --by model batch
     python -m eval.gaps --data synthetic --by model batch
 """
 

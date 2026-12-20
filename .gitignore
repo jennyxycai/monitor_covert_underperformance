@@ -4,6 +4,9 @@ eval/results/*
 !eval/results/README.md
 eval/data/*
 !eval/data/README.md
+!eval/data/nanda_safety_framing_eval/
+eval/data/nanda_safety_framing_eval/*
+!eval/data/nanda_safety_framing_eval/README.md
 
 # --- Secrets ---
 .env
