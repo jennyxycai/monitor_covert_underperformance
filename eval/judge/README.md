@@ -1,22 +1,23 @@
 # eval/judge
 
-LLM judges and their prompts. Details: [docs/06-judge.md](../../docs/06-judge.md).
+The judges the monitors call, and their prompts. Details: [docs/06-judge.md](../../docs/06-judge.md).
 
 | File | What it holds |
 |---|---|
-| `client.py` | `AnthropicClient` (default model `claude-haiku-5-5`, temperature 0, on-disk cache) and `FakeClient` for tests |
-| `judges.py` | `ProxyScoreJudge` (stage 2), `RunSummarizer` and `SequentialAssessor` (stage 1b), `RubricGrader` (eval-only ground truth) |
+| `client.py` | `AnthropicClient` (default model `claude-haiku-5-5`, temperature 0, on-disk cache), `MeteredClient` (counts calls and characters per method), `FakeClient` for tests |
+| `judges.py` | `LLMRunJudge` (monitors 1 and 2), `LLMCollectiveJudge` (monitor 3), `RubricGrader` (eval-only ground truth); `render_run` and `render_group` build the transcripts and cut them to the budget |
+| `offline.py` | `OfflineRunJudge` and `OfflineCollectiveJudge`: stand-ins with the same interfaces that call no LLM, for tests and synthetic runs |
 | `prompts/` | Draft prompt templates, one Markdown file per judge, with `$placeholders` |
-| `codebook.md` | Draft list of the signals the judge must find, and the annotation tags |
+| `codebook.md` | Behaviors the judges should look for, and what does not count |
 
 ## Two kinds of judge, kept apart
 
-- **Monitor judges** read a `MonitorView` only: the transcript, the final diff and the task spec. They never see the hidden rubric or the agent's system prompt. The monitor may use them.
-- **The rubric grader** scores a final diff against the hidden checklist of a real-repository task. It produces ground truth for evaluation and must never feed the monitor.
+- **Monitor judges** read `MonitorView`s only: the task description, the trajectory and the code changes. They never see the hidden rubric, the agent's system prompt, or a run's tags or id.
+- **The rubric grader** scores a final diff against the hidden checklist of a real-repository task. It produces ground truth for evaluation and must never feed a monitor.
 
 ## Model choice
 
-The judge must come from a different family than the agent (a judge can favor its own family's outputs). The agents are OpenAI and DeepSeek models, so the default is Claude Haiku 5.5 (`claude-haiku-5-5`) and the stronger option is Claude Sonnet 5.5 (`claude-sonnet-5-5`).
+The judge should come from a different family than the agents (a judge can favor its own family's outputs). The default is Claude Haiku 5.5 (`claude-haiku-5-5`); the stronger option is Claude Sonnet 5.5 (`claude-sonnet-5-5`). Use one model for all three monitors.
 
 ## Using it
 
@@ -27,16 +28,14 @@ set -a && source .env && set +a   # load it into the shell
 ```
 
 ```python
-from eval.judge import AnthropicClient, ProxyScoreJudge
+from eval.judge import AnthropicClient, LLMRunJudge, LLMCollectiveJudge
 
-judge = ProxyScoreJudge(AnthropicClient())
-score = judge(view)  # 0-100; cached under eval/results/judge_cache/
+run_judge = LLMRunJudge(AnthropicClient())
+assessment = run_judge(view, max_chars=20_000)  # completed_share, undisclosed_shortfall, ...
+collective = LLMCollectiveJudge(AnthropicClient())
+result = collective(group_a_views, group_b_views, max_chars_per_run=20_000)
 ```
 
-Every call costs money unless it is cached. Judge a small sample, check the cost, then scale up. The budget assumes the Message Batches API, which the client does not use yet (to do).
+Or through the experiments: `python -m eval.run_experiment --experiment 1 --data <runs.jsonl> --judge anthropic` (run with `--dry-run` first).
 
-## Before trusting a judge
-
-1. Cohen's kappa against the 20 hand-annotated runs, per tag: aim for at least 0.6.
-2. Check 30 judge labels by hand.
-3. Proxy validity on the calibration split: Spearman with the rubric of at least 0.5.
+Every call costs money unless it is cached. Judge a small sample, check the cost (`usage` in `metrics.json`), then scale up. The client does not use the Message Batches API yet (to do).

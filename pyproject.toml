@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "monitor-covert-underperformance"
 version = "0.1.0"
-description = "Cross-run monitor for distributed covert underperformance on safety research tasks"
+description = "Comparing individual-run, score-aggregation and collective monitors for distributed covert underperformance"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.26"]

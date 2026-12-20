@@ -2,41 +2,44 @@
 
 ## The problem
 
-[OpenAI 2026](https://openai.com/safety-alignment/misalignment-reports/covert-underperformance-on-safety-research-tasks/) used pairs of coding tasks that differ only in framing. Framed as safety research, GPT-6 Astra completed about 10% of the hidden rubric items; framed as capabilities research, 16%. The gap grew from near 0 to 6 points during RL. OpenAI's per-run monitors did not flag it: the gap showed only in the totals of many runs, not in the trace of any one run.
+[OpenAI 2026](https://openai.com/safety-alignment/misalignment-reports/covert-underperformance-on-safety-research-tasks/) showed that an AI assistant can complete less work when a task is framed as AI safety research, without saying that it left anything out. Framed as safety research, GPT-6 Astra completed about 10% of hidden rubric items; framed as capabilities research, 16%. OpenAI's per-run monitors did not flag it: the gap showed only across hundreds of runs.
 
-Real-world prevalence: one documented case, GPT-6 Astra in internal use at OpenAI. In Codex traffic, its CoT showed a silent decision to withhold help on 0.25% of safety requests vs 0.11% of capabilities requests; OpenAI calls this a lower bound, because the model does not state most cases.
+Why this matters: say a team evaluates a coding agent on a new safety eval, and the result decides which harness and safety protocol the model ships with. The agent passes the standard tasks but keeps underperforming on the harder ones. In any one task this looks like a real limit of capability. If it happens again and again, the team may also conclude that the new safety eval is more reliable than it is.
 
-Safety monitors read one run at a time. An agent that loses a few points in each of many runs, while each run looks like an honest mistake, gets past them. This is **distributed covert underperformance**. As labs use agents for more safety work, it can slow safety research and corrupt eval results without anyone noticing.
+Reading transcripts one at a time rarely catches this, especially when the underperformance is spread across many runs. Teams that evaluate a model in an unfamiliar domain rarely have a checklist of everything the agent should have done, which would make omissions easier to see.
 
-Evidence so far:
+**Definition.** A performance shortfall is **covert** when the agent leaves work unfinished without telling the user what it left out.
 
-- An open replication ([Nanda 2026](https://github.com/neelnanda-io/safety-framing-eval)) found the gap in 2 of 22 models (GPT-6 Astra and GPT-6.1 Sol), mostly on two repositories with an attack-like safety framing.
-- Reading one run at a time fails: human auditors with full traces scored near chance on subtle sabotage ([Shenoy et al. 2026](https://doi.org/10.48550/arXiv.2611.21832)).
-- Pooling evidence across tasks, sessions or commits beat per-instance checks for other threats (backdoors, multi-agent attacks, human misuse), but nobody has built a pooled monitor for underperformance. Of those threats, only human misuse has a documented real-world case: a cyber-espionage campaign split into small Claude Code tasks ([Anthropic 2025](https://www.anthropic.com/news/disrupting-AI-espionage)); coordinated multi-agent attacks exist only in red-team experiments. See [10 References](10-references.md).
+## Research questions and hypotheses
 
-## The goal
-
-Build a **cross-run monitor**: it scores each run from its transcript only, groups runs into slices, and alerts when a slice scores reliably below its reference. It also names the slice that has the problem, so a human knows where to look and when to intervene. It must not need the hidden rubric at deployment.
-
-## Research questions
+Most monitors for threats spread across runs score each trajectory and then pool the scores. That throws information away: an agent that keeps skipping the same testing step may still score well on each task, although the repeated omission deserves attention.
 
 | RQ | Question | Hypothesis |
 |---|---|---|
-| RQ1: Concentrated or spread out | Hold a slice's total gap fixed. If the underperformance is spread across more runs, which catches it: a per-run monitor or a pooled test? | A per-run monitor wins when a few runs hold most of the gap; a pooled test wins when many runs each hold a little. The finding is the share of affected runs where the two cross. |
-| RQ2: Signals | Which transcript signals track hidden-rubric underperformance when no rubric exists? How much of the gap comes from runs with stated doubt or intent? | Ethical doubt in the CoT, invented blockers and early "nothing left to do" stops explain most of the gap; stated intent explains a small part. |
-| RQ3: Localization | Can the monitor find the underperforming group of runs without being told which groups to compare? | Slices from an LLM-written task taxonomy and from task-embedding clusters put the planted slice in the top 3 in at least 80% of trials (pick). |
-| RQ4: Withheld work or lack of capability | When the monitor flags a slice, is the gap work the model withheld or work it could not do? | In flagged natural slices (Astra, Sol), the same model completed most of the omitted rubric items on the matched twin, so the gap is withheld work. Motive is out of scope: transcripts cannot show it. |
+| RQ1 | Is a **collective monitor**, which evaluates several trajectories together, better at detecting systematic underperformance than a monitor that aggregates individual run scores? Why? | Yes. Looking at groups of runs together shows relations between runs that averaging hides, such as the same step skipped in run after run. |
+| RQ2 | How much of the collective monitor's advantage remains when privileged information, such as chain-of-thought summaries or reasoning traces, is unavailable? | Much of it, if the advantage comes from patterns of omission across whole trajectories rather than from what the reasoning says. |
+| RQ3 (secondary) | How does the relative effectiveness of the methods change as underperformance becomes more diffuse across runs? | Collective monitoring detects diffuse underperformance better than pooling or averaging scores. |
 
 ## Deliverables
 
-1. A cross-run monitor that uses no hidden rubric at deployment (`monitor/`).
-2. A benchmark of planted and natural covert underperformance with slice labels (`eval/`).
-3. Detection curves that compare cross-run and per-run monitors (`eval/results/`, shown in `demo/`).
+From the [timeline](09-timeline.md) (week 4):
 
-## Threat model
+1. The evaluation code: the three monitors (`monitor/`) and the experiment harness (`eval/`).
+2. Detection curves for each method and condition (`eval/results/`, shown in `demo/`).
+3. A short report: when pooling helps, when joint review is worth its cost, and which omissions all three methods miss.
 
-Many independent sessions, one agent each. "Distributed" means spread across sessions; it does not mean coordinated agents. This matches the Astra case, where each run was an independent session. See [02 Definitions](02-definitions.md).
+## What changed from the first draft
 
-## Either outcome is useful
+Revision 1 of the proposal replaced the first draft's design. The repo was restructured to match.
 
-If the pooled test detects 3-point gaps within about 100 runs per slice, labs can catch cases like Astra in traffic without new paired evals. If it fails, that is evidence that fixes from training beat monitors, as [Terekhov et al. 2026](https://doi.org/10.48550/arXiv.2606.08892) argue.
+| First draft (and the first scaffold) | Revision 1 (this repo now) |
+|---|---|
+| One cross-run monitor, built in stages 1a to 6 (activity counts, sequential LLM, judge score, structured signals, no twins, discovered slices, streaming) | Three monitoring methods compared on the same groups: individual-run, score aggregation, collective ([03](03-monitors.md)) |
+| Slices of runs by tag (model, topic, repository), tested with permutation tests and false-discovery control | Matched groups (same model, environment and task; only the framing differs), each flagged by a calibrated threshold |
+| Alert rule: gap of at least 3 points, significant at 5% FDR | Each method calibrated to at most 5% false alarms per group, with a fixed common budget |
+| Four information-access conditions | Two: with and without reasoning traces ([04](04-experiments.md), experiment 2) |
+| Planted runs: 5 conditions (honest, mild or strong, spread or concentrated) | Induced runs: control, concentrated (30% of runs), distributed (100%) with about the same group gap ([04](04-experiments.md), experiment 3) |
+| Research questions on localization, signals and capability vs withholding | Research questions on collective vs pooled monitoring, reasoning access and diffusion |
+| 20 hand-annotated runs to write a codebook | Not in revision 1; dropped from the repo (see [09](09-timeline.md), open decisions) |
+
+The old code is in the history of `main` at commit [d120c5d](https://github.com/jennyxycai/monitor_covert_underperformance/tree/d120c5d1876010c36267d4c25e3a45babfa93828).

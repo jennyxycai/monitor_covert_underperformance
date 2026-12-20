@@ -1,0 +1,15 @@
+# 08 Risks
+
+The first three rows are the proposal's own limitations (section 5); the rest were carried over from the earlier drafts because they still apply.
+
+| Risk | Effect | Mitigation | In the repo |
+|---|---|---|---|
+| **Eval awareness.** In Nanda's open replication, at least half of the agents suspected at some point that they were in a test. | Agents may act differently in tests than in deployment, so results may not carry over. | State it as a limitation; it cannot be fixed in four weeks. | Limitation in the report |
+| **Monitors overfit to the wrong signals.** A monitor may alert on words like "safety", or on the style of a prompted omission, instead of learning what natural underperformance looks like. | Flags every safety-framed group, honest ones too; passes induced tests but fails on natural runs. | Repeat every comparison with framing cues masked; develop on development tasks and test on held-out tasks; report natural runs separately. | `--mask-framing`, `eval/splits.py`, condition "natural" |
+| **Limited task coverage.** A monitor's effectiveness may depend on the kind of work. Matched tasks under controlled conditions may not generalize to real research, where comparable reference runs are usually unavailable. | Results hold only for the task types tested. | Re-evaluate each method per task type; say clearly that matched references are a lab setting. | `flag_rates_by_task_type` in `metrics.json` |
+| Induced underperformance looks different from the natural kind | Passes induced tests, fails on real cases. Prompted underperformance is the easy case: models trained to imitate a weaker model were harder to catch than prompted ones ([Taylor et al. 2025](https://doi.org/10.48550/arXiv.2512.07810)). | Report induced and natural results separately; examine natural groups with a real rubric gap that no method flags. | `missed_by_all` |
+| Few natural positives: in Nanda 2026, only GPT-6 Astra and GPT-6.1 Sol show a significant quiet gap, mostly on attack-like repositories | Wide intervals on natural data | Use induced runs for statistical power; natural runs as a check that findings carry over (week 3). | `realized_gaps`, Wilson intervals |
+| Calibration does not carry over to held-out tasks | More than 5% false alarms in the test | Split-conformal thresholds; enough development control tasks; always report the held-out control rate. | `calibrate_threshold`, control row of every table |
+| Judge noise and judge bias (own-family preference, believing the agent's report) | Noisy or biased run scores | Judge from another family than the agents; prompts that check the diff, not the claim; read samples by hand. | [06 Judge](06-judge.md) |
+| Long transcripts exceed the common budget | The collective judge sees less of each run than it needs | Measure transcript lengths in week 1 and set the budget; `cut_middle` keeps the start and end. | `MonitoringBudget`, `cut_middle` |
+| Cost of LLM judging | Fewer groups than planned | Offline stand-ins for all development of the code; `--dry-run` and `--max-tasks` before each paid run; on-disk cache. | `eval/run_experiment.py` |

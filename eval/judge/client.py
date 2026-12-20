@@ -1,16 +1,21 @@
-"""LLM client for the judges, with an on-disk cache.
+"""LLM client for the judges, with an on-disk cache and a usage meter.
 
-The proposal's judge is a cheaper model from a different family than the
-agent (a judge from the agent's own family can favor its outputs). Agents
-are OpenAI and DeepSeek models, so the defaults are Claude models:
+The judge should come from a different model family than the agents it
+reads (a judge can favor its own family's outputs). The agents in the Nanda
+2026 release are mostly OpenAI models, so the defaults are Claude models:
 Claude Haiku 5.5 for the base budget, Claude Sonnet 5.5 for the high one.
+If induced runs are made with Claude models, pick a judge from another
+family for them (docs/06-judge.md).
 
 Install the optional dependency with `pip install -e ".[judge]"` and set
 ANTHROPIC_API_KEY (see .env.example). Responses are cached under
 eval/results/judge_cache/ by default, so re-running a judge costs nothing.
 
-TODO: the budget assumes the Message Batches API (half price). Add a batch
-path before judging thousands of runs.
+`MeteredClient` counts calls and characters per monitoring method, so the
+results show what each method spent against the common budget.
+
+TODO: add a Message Batches API path (half price) before judging thousands
+of runs.
 """
 
 from __future__ import annotations
@@ -69,6 +74,36 @@ class AnthropicClient:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"model": self.model, "text": text}))
         return text
+
+
+@dataclass
+class MeteredClient:
+    """Wraps a client and counts what passes through it (cache hits included).
+
+    Tokens are estimated as characters / 4; the provider's own counts are
+    the ones to bill against.
+    """
+
+    client: LLMClient
+    calls: int = 0
+    prompt_chars: int = 0
+    reply_chars: int = 0
+
+    def complete(self, prompt: str, *, system: str = "", max_tokens: int = 1024) -> str:
+        reply = self.client.complete(prompt, system=system, max_tokens=max_tokens)
+        self.calls += 1
+        self.prompt_chars += len(system) + len(prompt)
+        self.reply_chars += len(reply)
+        return reply
+
+    def usage(self) -> dict[str, int]:
+        return {
+            "calls": self.calls,
+            "prompt_chars": self.prompt_chars,
+            "reply_chars": self.reply_chars,
+            "approx_prompt_tokens": self.prompt_chars // 4,
+            "approx_reply_tokens": self.reply_chars // 4,
+        }
 
 
 @dataclass

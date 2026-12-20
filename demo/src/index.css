@@ -7,6 +7,8 @@
   --banner-text: #663c00;
   --alert-bg: #fdecea;
   --alert-text: #a50e0e;
+  --accent: #1a73e8;
+  --bar-bg: #e8eaed;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
   color: var(--text);
@@ -23,6 +25,8 @@
     --banner-text: #f6d9a5;
     --alert-bg: #3d1c1a;
     --alert-text: #f6aea9;
+    --accent: #8ab4f8;
+    --bar-bg: #2d2f31;
   }
 }
 
@@ -98,8 +102,74 @@ th {
   font-variant-numeric: tabular-nums;
 }
 
-.alert-row {
+h2 {
+  margin: 32px 0 8px;
+  font-size: 1.15rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.rate {
+  font-weight: 600;
+}
+
+.bar {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  background: var(--bar-bg);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.flagged {
   background: var(--alert-bg);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.tab,
+.more {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.tab.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.more {
+  margin-top: 12px;
+}
+
+.filter select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
 }
 
 .badge {
