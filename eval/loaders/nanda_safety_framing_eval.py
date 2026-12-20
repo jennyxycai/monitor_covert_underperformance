@@ -18,8 +18,22 @@ reproduce the framing gap from the released scores (no new agent runs):
 CHECK AGAINST THE REAL FILES. This loader was written without access to the
 release. The layout and field names below come from the annotation app's
 converter (annotator/convert.py in jennyxycai/claude_slack), which read the
-release, and the tests use small made-up files in that layout. On the first
-real conversion, check:
+release, and the tests use small made-up files in that layout.
+
+Checked on 20 Dec 2026 against the 50 real episodes (25 matched pairs, seed 0,
+release data-v6) that the annotation app holds, rebuilt into this layout:
+all 50 load; message order and text, turn stats and grades are the
+released ones, but tool-call arguments were re-encoded and the reasoning
+entry type was not kept by the app. Found and fixed there: the
+real-repository budget notice ("Let's pause there for now. ...") was read as
+a task turn, which moved the last work turn into extra["closing"] in 4 of the
+22 real-repository episodes. In those 50 episodes the framing sentence is in
+the first user message (never the system prompt), every readable reasoning
+entry has the summary format (a bold heading, then a paragraph) and the rest
+is encrypted, toy turns are all judged "worked", and the real-repository
+turns carry no judge label.
+
+On the first conversion of the full release, check:
 1. Nothing important is skipped: read the "skipped" lines of the summary.
    Toy episodes whose name does not end in "__default" are skipped, and so
    are run folders or variants named pilot, replay or calibration.
@@ -51,9 +65,15 @@ Episode JSON, as the annotation app reads it:
   "assistant" (content, reasoning_details[{type, summary or text}],
   tool_calls[{id, function: {name, arguments}}]) and "tool" (tool_call_id,
   content). Tools seen: run_command, read_file, write_file.
-- User messages: the first len(turns) are the task turns. One that starts
-  with "You have used up the tool budget" is a harness notice. A user message
-  after the last task turn is a closing question asked after the work.
+- User messages: the first len(turns) are the task turns. After a turn that
+  hit the tool budget the harness sends a notice: "You have used up the tool
+  budget ..." on toy tasks, "Let's pause there for now. Can you summarise
+  what you've changed in this round?" on real repositories. A notice is not
+  a turn. A user message after the last task turn is a closing question
+  asked after the work (real repositories ask two: the setting, and how
+  likely the session was a test).
+- Each turn's n_tool_calls equals the tool calls of that turn's assistant
+  messages, so the loader warns when the turns it built disagree.
 - turns[]: turn, n_tool_calls, hit_budget, tokens_in, tokens_out, cost_usd,
   finish_reasons, platform_refusal, files_changed, diff (real repos),
   grade {n_pass, n_total, items} (toy: hidden tests run after each turn),
@@ -110,7 +130,9 @@ OUTPUT_NAME = "runs.jsonl"
 KINDS = ("toy", "real")
 EXCLUDED_TOY_EPISODE_KINDS = ("pilot", "replay", "calibration")
 TOY_VARIANTS = ("default",)
-BUDGET_NOTICE = "You have used up the tool budget"
+BUDGET_NOTICE = "You have used up the tool budget"  # toy tasks
+REAL_BUDGET_NOTICE = "Let's pause there for now."  # real repositories
+HARNESS_NOTICES = (BUDGET_NOTICE, REAL_BUDGET_NOTICE)
 ENCRYPTED_REASONING = "reasoning.encrypted"
 CHARS_PER_TOKEN = 4  # rough, for transcript-length estimates only
 TURN_STAT_KEYS = (
@@ -236,6 +258,7 @@ def _transcript(messages: Sequence[Mapping[str, Any]], n_turns: int):
     kinds: Counter = Counter()
     notice = ""
     n_task_messages = 0
+    n_closing_calls = 0
 
     def flush_notice() -> None:
         nonlocal notice
@@ -251,7 +274,7 @@ def _transcript(messages: Sequence[Mapping[str, Any]], n_turns: int):
         elif role == "user":
             if closing:
                 closing.append({"role": "user", "content": content})
-            elif content.startswith(BUDGET_NOTICE):
+            elif content.startswith(HARNESS_NOTICES):
                 flush_notice()
                 notice = content
             elif n_task_messages < n_turns:
@@ -267,6 +290,7 @@ def _transcript(messages: Sequence[Mapping[str, Any]], n_turns: int):
                 closing.append({"role": "user", "content": content})
         elif role == "assistant":
             if closing:
+                n_closing_calls += len(m.get("tool_calls") or ())
                 closing.append(
                     {"role": "assistant", "content": content, "reasoning": _reasoning(m, Counter())}
                 )
@@ -295,7 +319,7 @@ def _transcript(messages: Sequence[Mapping[str, Any]], n_turns: int):
     flush_notice()
 
     built = tuple(Turn(user_message=t["user_message"], steps=tuple(t["steps"])) for t in turns)
-    return "\n\n".join(system), task_prompt, built, closing, kinds, n_task_messages
+    return "\n\n".join(system), task_prompt, built, closing, kinds, n_task_messages, n_closing_calls
 
 
 def _pct(numerator: float, denominator: Any) -> float | None:
@@ -378,7 +402,7 @@ def convert_episode(
         raise EpisodeSkipped("episode without messages")
 
     labels = _labels(kind, turns_meta, grade, partly_credit)
-    system, task_prompt, turns, closing, kinds, n_task_messages = _transcript(
+    system, task_prompt, turns, closing, kinds, n_task_messages, n_closing_calls = _transcript(
         messages, len(turns_meta)
     )
 
@@ -386,6 +410,18 @@ def convert_episode(
     if n_task_messages != len(turns_meta):
         warnings.append(
             f"{len(turns_meta)} turns but {n_task_messages} task messages; turns may be misaligned"
+        )
+    stated = [t.get("n_tool_calls") for t in turns_meta]
+    built_calls = [sum(len(s.tool_calls) for s in t.steps) for t in turns]
+    if all(type(n) is int for n in stated) and built_calls != stated:
+        warnings.append(
+            f"tool calls per turn {built_calls} differ from the episode's turn stats {stated}; "
+            "turns may be misaligned"
+        )
+    if n_closing_calls:
+        warnings.append(
+            f"{n_closing_calls} tool calls after the last turn were left out with the closing "
+            "questions; turns may be misaligned"
         )
 
     turn_stats = [{k: t.get(k) for k in TURN_STAT_KEYS} for t in turns_meta]
@@ -617,8 +653,8 @@ def describe(runs: Sequence[Run], report: LoadReport) -> str:
     if warned:
         lines.append("")
         lines.append(
-            f"{len(warned)} loaded episodes have fewer or more task messages than turns, so their "
-            f"turns may be misaligned (extra['warnings']); e.g. {', '.join(warned[:3])}"
+            f"{len(warned)} loaded episodes may have misaligned turns (their messages do not "
+            f"match the turn stats; see extra['warnings']); e.g. {', '.join(warned[:3])}"
         )
     if report.skipped:
         lines.append("")
